@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A little surprise for you 💌</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9e5f2;--paper:#fffdfb;--ink:#342b49;--rose:#bd5278;--rose-dark:#9e3f63;--line:#e8dce5;--muted:#776d7f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 15% 10%,#f8dce7 0,transparent 34%),radial-gradient(circle at 90% 85%,#d8e3f5 0,transparent 35%),var(--bg);color:var(--ink);font:16px/1.65 Nunito,sans-serif}
+main{width:100%;max-width:510px;background:var(--paper);padding:clamp(24px,6vw,38px) clamp(18px,5vw,32px);border-radius:24px;border:1px solid #ffffff;box-shadow:0 22px 65px #342b4922;text-align:center;position:relative;overflow:hidden}
+main:before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,#e9a8bd,#bd5278,#b7c8e8)}
+h1,h2{font-family:Caveat,cursive;line-height:1.12;margin:12px 0}
+h1{font-size:clamp(40px,10vw,52px)}h2{font-size:clamp(28px,7vw,36px)}
+p{margin:10px 0 16px}.big{font-size:66px;line-height:1.25}
+button{width:100%;padding:14px 16px;margin-top:12px;border:1px solid var(--rose);border-radius:13px;background:var(--rose);color:#fff;font:700 16px Nunito,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
+button:hover:not(:disabled){background:var(--rose-dark);transform:translateY(-1px)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #d99ab2;outline-offset:3px}
+button.alt{background:#fff;color:var(--rose)}button.alt:hover:not(:disabled){background:#fff2f6}
+button:disabled{opacity:.45;cursor:not-allowed}
+label{display:flex;align-items:flex-start;gap:11px;text-align:left;padding:13px;margin:10px 0;border:1px solid var(--line);border-radius:13px;background:#fff;cursor:pointer}
+label:has(input:checked){border-color:var(--rose);background:#fff7fa}
+label input{accent-color:var(--rose);margin-top:5px;flex:0 0 auto}
+textarea{width:100%;min-height:120px;padding:13px;border:1px solid var(--line);border-radius:13px;font:inherit;resize:vertical;background:#fff;color:var(--ink)}
+progress{width:100%;height:9px;margin:8px 0 12px;accent-color:var(--rose)}
+.nav{display:flex;gap:10px}.nav button{flex:1}
+.small{font-size:13px;color:var(--muted)}#status{color:var(--rose-dark);min-height:1.6em;font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:380px){body{padding:10px}main{padding:24px 16px}.nav{gap:7px}.nav button{padding:12px 8px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<section id="welcome">
+  <div class="big">💌</div>
+  <h1>A little surprise for you</h1>
+  <p>Someone made you a card.</p>
+  <button id="open">Open your card</button>
+</section>
+
+<section id="login" hidden>
+  <h1>Who's opening it?</h1>
+  <p class="small">Your Google name and Gmail address personalise the card. They're sent to the card's creator only if you agree at the end.</p>
+  <button id="google">Continue with Google</button>
+</section>
+
+<section id="greeting" hidden>
+  <div class="big">🌸</div>
+  <h1>Hi <span id="name"></span>!</h1>
+  <p>Life is nicer with good people around. I have <span class="count"></span> little questions for you.</p>
+  <p class="small">Please don't write passwords or private details. Taking part is up to you.</p>
+  <button id="start">Start the questions</button>
+  <button class="alt out">Sign out</button>
+</section>
+
+<section id="quiz" hidden>
+  <p class="small" id="num"></p>
+  <progress id="bar"></progress>
+  <h2 id="q"></h2>
+  <div id="answer"></div>
+  <div class="nav">
+    <button class="alt" id="prev">Previous</button>
+    <button id="next">Next</button>
+  </div>
+</section>
+
+<section id="review" hidden>
+  <h1>Ready to send?</h1>
+  <label><input type="checkbox" id="agree"><span>I agree to send my name, Gmail address and all my answers to the card's creator.</span></label>
+  <button id="send">Send my answers</button>
+  <button class="alt" id="back">Change my answers</button>
+  <button class="alt out">Sign out</button>
+</section>
+
+<section id="thanks" hidden>
+  <div class="big">💖</div>
+  <h1>Thank you!</h1>
+  <p>Your answers are on their way. Stay happy, always 🌷</p>
+  <button class="alt out">Sign out</button>
+</section>
+
+<p id="status" role="status"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+
+// SETUP REQUIRED BEFORE PUBLICATION:
+ // 1) Create a Firebase project, enable Authentication > Google, and register your web app.
+ // 2) Paste the Firebase web config below. Add your hosting domain to Firebase authorised domains.
+ // 3) Create an EmailJS service + template. Template variables used: user_name, user_email,
+ //    quiz_answers, submitted_at. Paste the three EmailJS values below.
+ // 4) Restrict your EmailJS template/service and public key as appropriate; never put private
+ //    service credentials or passwords in this browser file.
+ // ===== 1. PASTE YOUR VALUES HERE =====
+const FIREBASE_CONFIG = {
+  apiKey: "YOUR_FIREBASE_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  appId: "YOUR_APP_ID"
+};
+const EMAILJS_PUBLIC_KEY = "YOUR_EMAILJS_PUBLIC_KEY";
+const EMAILJS_SERVICE_ID = "YOUR_EMAILJS_SERVICE_ID";
+const EMAILJS_TEMPLATE_ID = "YOUR_EMAILJS_TEMPLATE_ID";
+
+// ===== 2. EDIT QUESTIONS: with options = choice, without = written =====
+const Q = [
+ ["What makes a friendship special?","Trust","Laughter","Support","All of these"],
+ ["What is your favourite memory with a friend?"],
+ ["Choose your perfect friendship day.","Movie day","Long conversations","Travelling together","Food and fun"],
+ ["What one word describes you?"],
+ ["Which quality matters most in a friend?","Honesty","Loyalty","Kindness","Understanding"],
+ ["What is your favourite song right now?"],
+ ["Are you a morning person or a night owl?","Morning person","Night owl","Both","Neither"],
+ ["Which place would you love to visit?"],
+ ["Pick your favourite snack.","Pizza","Chocolate","Ice cream","Street food"],
+ ["What always makes you smile?"],
+ ["Choose a holiday.","Mountains","Beach","City adventure","Stay at home"],
+ ["What is your favourite childhood memory?"],
+ ["How do you spend your free time?","Music","Movies","Sports","Reading"],
+ ["What is one thing on your bucket list?"],
+ ["Which describes you best?","Funny","Quiet","Adventurous","Creative"],
+ ["Which fictional character do you like?"],
+ ["What messages do you like most?","Funny memes","Motivation","Long chats","Simple hellos"],
+ ["What is your favourite season, and why?"],
+ ["Choose a superpower.","Flying","Time travel","Teleportation","Reading minds"],
+ ["What new thing do you want to learn?"],
+ ["What is your ideal weekend?","Going out","Sleeping","Meeting friends","Watching movies"],
+ ["What is your dream career or ambition?"],
+ ["Which movies do you enjoy?","Comedy","Romance","Action","Thriller"],
+ ["What is one thing you are grateful for?"],
+ ["Choose your favourite weather.","Rainy","Sunny","Winter","Cloudy"],
+ ["How do you like to celebrate a special day?"],
+ ["What matters more to you?","Time","Trust","Respect","Happiness"],
+ ["What advice would you give your younger self?"],
+ ["What is a perfect friendship?","Always supportive","Full of laughter","Honest and caring","All of these"],
+ ["Write a little message for the person who made this card."]
+];
+
+// ===== 3. APP =====
+const $ = id => document.getElementById(id);
+const configReady = !Object.values(FIREBASE_CONFIG).some(v => String(v).includes("YOUR_"));
+const emailReady = [EMAILJS_PUBLIC_KEY, EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID].every(v => v && !v.includes("YOUR_"));
+let auth;
+if (configReady) auth = getAuth(initializeApp(FIREBASE_CONFIG));
+const provider = configReady ? new GoogleAuthProvider() : null;
+
+let user = null, i = 0, answers = Q.map(() => "");
+document.querySelector(".count").textContent = Q.length;
+$("bar").max = Q.length;
+
+const say = text => $("status").textContent = text || "";
+function show(id){
+  document.querySelectorAll("section").forEach(s => s.hidden = s.id !== id);
+  say(); scrollTo(0,0);
+}
+function reset(){
+  i = 0; answers = Q.map(() => "");
+  $("agree").checked = false;
+  $("send").disabled = false;
+}
+
+let opened = false;
+$("open").onclick = () => { opened = true; user ? show("greeting") : show("login"); };
+
+$("google").onclick = async () => {
+  if(!configReady){ say("Google sign-in is not configured yet. Add your Firebase project settings in this file."); return; }
+  say("Opening Google sign-in…");
+  try { await signInWithPopup(auth, provider); say(); }
+  catch(e){ console.error(e); say("Sign-in didn't finish. Open this link in Chrome or Safari and try again."); }
+};
+
+if (auth) onAuthStateChanged(auth, async u => {
+  if(u && !u.email?.toLowerCase().endsWith("@gmail.com")){
+    await signOut(auth);
+    say("Please use an @gmail.com account.");
+    return;
+  }
+  user = u;
+  reset();
+  $("name").textContent = u?.displayName || "friend";
+  if(opened) show(u ? "greeting" : "login");
+});
+
+document.querySelectorAll(".out").forEach(b => b.onclick = () => signOut(auth));
+
+function render(){
+  const [question, ...options] = Q[i];
+  $("num").textContent = `Question ${i+1} of ${Q.length}`;
+  $("bar").value = i+1;
+  $("q").textContent = question;
+  $("answer").replaceChildren();
+  if(options.length){
+    options.forEach(option => {
+      const label = document.createElement("label");
+      const input = Object.assign(document.createElement("input"), {type:"radio", name:"a", checked:answers[i]===option});
+      input.onchange = () => answers[i] = option;
+      label.append(input, option);
+      $("answer").append(label);
+    });
+  } else {
+    const box = Object.assign(document.createElement("textarea"), {maxLength:500, value:answers[i], placeholder:"Write your answer…"});
+    box.setAttribute("aria-label", question);
+    box.oninput = () => answers[i] = box.value;
+    $("answer").append(box);
+  }
+  $("prev").disabled = i === 0;
+  $("next").textContent = i === Q.length-1 ? "Review" : "Next";
+  say();
+}
+
+$("start").onclick = () => { show("quiz"); render(); };
+$("prev").onclick = () => { i--; render(); };
+$("next").onclick = () => {
+  if(!answers[i].trim()) return say("Please answer this one first.");
+  if(i < Q.length-1){ i++; render(); } else show("review");
+};
+$("back").onclick = () => { i = 0; show("quiz"); render(); };
+
+$("send").onclick = async () => {
+  if(!$("agree").checked) return say("Please tick the box first.");
+  if(!emailReady){ say("Email delivery is not configured yet. Add your EmailJS keys and template details."); return; }
+  $("send").disabled = $("back").disabled = true;
+  say("Sending…");
+  try {
+    await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+      user_name: user.displayName || "Friend",
+      user_email: user.email,
+      quiz_answers: Q.map((q,n) => `${n+1}. ${q[0]}\nAnswer: ${answers[n].trim()}`).join("\n\n"),
+      submitted_at: new Date().toLocaleString()
+    }, {publicKey: EMAILJS_PUBLIC_KEY});
+    show("thanks");
+  } catch(e){
+    console.error(e);
+    $("send").disabled = false;
+    say("Your answers weren't sent. Check your internet and try again.");
+  }
+  $("back").disabled = false;
+};
+</script>
+</body>
+</html>
